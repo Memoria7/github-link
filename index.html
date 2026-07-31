@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mon vrac d'idées</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<!-- On importe le CSS partagé, au lieu de le réécrire dans chaque page -->
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ==========================================================
+       NAVIGATION : la même sur toutes les pages du site.
+       La classe "active" indique sur quelle page on se trouve.
+       ========================================================== -->
+  <nav>
+    <a href="index.html" class="active">Accueil</a>
+    <a href="about.html">À propos</a>
+  </nav>
+
+  <header class="hero">
+    <h1>Mon vrac d'idées</h1>
+    <p>Tout ce qui me passe par la tête, classé par mois.</p>
+  </header>
+
+  <main>
+    <!-- ========================================================
+         Le formulaire pour ajouter une idée. Plus besoin de
+         toucher au HTML : le JS plus bas s'occupe de créer le
+         bon groupe de mois et d'y ranger l'article automatiquement.
+         ======================================================== -->
+    <form id="idea-form">
+      <input id="idea-title" type="text" placeholder="Titre" required>
+      <textarea id="idea-text" placeholder="Ton idée..." required></textarea>
+      <button type="submit">Publier</button>
+    </form>
+
+    <!-- ========================================================
+         Recherche : filtre les articles déjà publiés, en tapant
+         dans le titre ou le texte. Pas de bouton "chercher" : le
+         filtrage se refait à chaque frappe (événement "input").
+         ======================================================== -->
+    <input id="search-input" type="search" placeholder="Rechercher dans mes idées...">
+
+    <p id="empty">Aucun article pour l'instant. Publie ta première idée ci-dessus.</p>
+
+    <!-- Les groupes par mois sont générés ici par JavaScript -->
+    <div id="board"></div>
+  </main>
+
+<script>
+  // ==========================================================
+  // Comme dans le prototype précédent : les données vivent en
+  // mémoire (une simple liste), donc rechargée = repartie de zéro
+  // dans cet aperçu. Une fois ce fichier ouvert depuis ton propre
+  // ordinateur, ajoute les deux lignes localStorage qu'on a vues
+  // au tout début pour que ça devienne permanent.
+  // ==========================================================
+
+  let ideas = []; // chaque idée : { title, text, date: Date }
+
+  const form   = document.getElementById('idea-form');
+  const board  = document.getElementById('board');
+  const empty  = document.getElementById('empty');
+  const search = document.getElementById('search-input');
+
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    const title = document.getElementById('idea-title').value.trim();
+    const text  = document.getElementById('idea-text').value.trim();
+    if (!title || !text) return;
+
+    ideas.unshift({ title: title, text: text, date: new Date() });
+
+    document.getElementById('idea-title').value = '';
+    document.getElementById('idea-text').value = '';
+    render();
+  });
+
+  // À chaque frappe dans la recherche, on redessine juste la liste
+  // filtrée — pas besoin de toucher au formulaire ni aux données.
+  search.addEventListener('input', render);
+
+  // Regroupe automatiquement les idées par mois, du plus récent au plus ancien
+  function render() {
+    board.innerHTML = '';
+
+    // On ne garde que les idées dont le titre ou le texte contient
+    // le terme recherché (insensible à la casse)
+    const term = search.value.trim().toLowerCase();
+    const visible = ideas.filter(function (idea) {
+      return idea.title.toLowerCase().includes(term) || idea.text.toLowerCase().includes(term);
+    });
+
+    empty.style.display = ideas.length === 0 ? 'block' : 'none';
+    empty.textContent = term && visible.length === 0
+      ? 'Aucun résultat pour cette recherche.'
+      : 'Aucun article pour l\'instant. Publie ta première idée ci-dessus.';
+    if (term && visible.length === 0) empty.style.display = 'block';
+
+    // 1. On construit un objet { "Juillet 2026": [idée, idée...], ... }
+    const groups = {};
+    visible.forEach(function (idea) {
+      const label = idea.date.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+      const key = label.charAt(0).toUpperCase() + label.slice(1); // "juillet 2026" -> "Juillet 2026"
+      if (!groups[key]) groups[key] = [];
+      groups[key].push(idea);
+    });
+
+    // 2. On affiche chaque groupe, dans l'ordre où il a été rencontré
+    //    (comme les idées sont ajoutées avec unshift, le mois le plus
+    //    récent apparaît naturellement en premier)
+    Object.keys(groups).forEach(function (monthLabel) {
+      const section = document.createElement('div');
+      section.className = 'month-group';
+
+      const heading = document.createElement('h2');
+      heading.className = 'month-label';
+      heading.textContent = monthLabel;
+      section.appendChild(heading);
+
+      groups[monthLabel].forEach(function (idea) {
+        const article = document.createElement('article');
+        article.className = 'idea';
+        article.innerHTML = `
+          <h3>${escapeHtml(idea.title)}</h3>
+          <p>${escapeHtml(idea.text)}</p>
+          <span class="date">${idea.date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}</span>
+        `;
+        section.appendChild(article);
+      });
+
+      board.appendChild(section);
+    });
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  render(); // premier affichage (vide)
+</script>
+
+</body>
+</html>
